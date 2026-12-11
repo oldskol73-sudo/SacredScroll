@@ -58,6 +58,33 @@ def for_voice(text):
 # treated as equal: "hath"/"has", "ye"/"yea", "blessed"/"bless" etc. all count as errors.
 HOMOPHONES = {frozenset(p) for p in [("fowl", "foul"), ("seas", "sees"), ("sea", "see"), ("hart", "heart")]}
 
+# British and American spellings of the same word. The scripture text uses the British forms
+# ("favour"), the transcriber writes the American ones ("favor"); both are said identically, so
+# both sides are mapped to the American spelling before comparing. This does not touch the voice:
+# the words are still sent to it exactly as written.
+_OUR_STEMS = ("honour", "dishonour", "favour", "neighbour", "labour", "saviour", "savour", "colour", "harbour", "rumour",
+              "vigour", "fervour", "behaviour", "flavour", "endeavour", "armour", "odour", "splendour", "valour", "humour",
+              "rigour", "candour", "clamour", "succour", "tumour", "vapour", "parlour")
+_OUR_SUFFIXES = ("", "s", "ed", "ing", "able", "ably", "er", "ers", "less", "ite", "ites")
+_BRITISH_WORDS = {
+    "counsellor": "counselor", "counsellors": "counselors", "sceptre": "scepter", "sceptres": "scepters",
+    "centre": "center", "centres": "centers", "judgement": "judgment", "judgements": "judgments",
+    "travelled": "traveled", "travelling": "traveling", "traveller": "traveler", "travellers": "travelers",
+    "grey": "gray", "plough": "plow", "ploughed": "plowed", "ploughing": "plowing", "ploughman": "plowman",
+    "ploughmen": "plowmen", "ploughshare": "plowshare", "ploughshares": "plowshares", "mould": "mold",
+    "defence": "defense", "offence": "offense", "offences": "offenses", "repayed": "repaid",
+    "enquire": "inquire", "enquired": "inquired", "fulfil": "fulfill", "fulfilment": "fulfillment",
+}
+_US_SPELLING = dict(_BRITISH_WORDS)
+for _stem in _OUR_STEMS:
+    for _suf in _OUR_SUFFIXES:
+        _US_SPELLING[_stem + _suf] = _stem.replace("our", "or") + _suf
+
+
+def us_spelling(word):
+    """Map a lower-case word to its American spelling if it is a known British one, else unchanged."""
+    return _US_SPELLING.get(word, word)
+
 
 # ---------------------------------------------------------------- MCP client
 class MCPClient:
@@ -163,7 +190,8 @@ def compare(want_text, heard_text):
     Ignored: words split/joined differently ("every thing"/"everything"), words that sound
     identical, and a name (capitalized mid-sentence) spelled slightly differently. Counted: any word that
     is missing, extra, or replaced by a different word."""
-    want, got = words(want_text), spoken_tokens(heard_text)
+    want = [us_spelling(w) for w in words(want_text)]
+    got = [us_spelling(w) for w in spoken_tokens(heard_text)]
     if "".join(want) == "".join(got):
         return []
     names = mid_sentence_capitals(want_text)
