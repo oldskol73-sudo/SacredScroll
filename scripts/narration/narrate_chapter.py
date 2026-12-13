@@ -269,6 +269,19 @@ def sh(*cmd):
     subprocess.run(cmd, check=True, capture_output=True)
 
 
+def small_for_check(data, vdir):
+    """A long verse (e.g. the whole Prayer of Manasseh) makes a WAV too big for VoiceStudio's request limit
+    (HTTP 413). Only the word-check hears this copy, so squeeze it to a small 16 kHz mono mp3; the narration keeps the full WAV."""
+    if len(data) < 1_000_000:
+        return data
+    src, dst = os.path.join(vdir, "_check_in.wav"), os.path.join(vdir, "_check_out.mp3")
+    open(src, "wb").write(data)
+    sh("ffmpeg", "-y", "-i", src, "-ar", "16000", "-ac", "1", "-b:a", "32k", dst)
+    out = open(dst, "rb").read()
+    os.remove(src); os.remove(dst)
+    return out
+
+
 def wav_seconds(path):
     with wave.open(path) as w:
         return w.getnframes() / w.getframerate()
@@ -332,7 +345,7 @@ def narrate_chapter(book, chapter, profile, out, voice, retries=2, only=None, lo
                         if gen_try == 3:
                             raise
                         time.sleep(20 * gen_try)
-            tr = voice.call("transcribe", {"audio_base64": base64.b64encode(data).decode(), "language": "English"})
+            tr = voice.call("transcribe", {"audio_base64": base64.b64encode(small_for_check(data, vdir)).decode(), "language": "English"})
             timing["check"] += float(tr.get("transcription_time_s") or 0)
             heard = tr.get("text", "")
             errs = compare(v["check"], ord_norm(heard) if v["n"] == 0 else heard)

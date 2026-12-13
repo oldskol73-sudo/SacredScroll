@@ -26,8 +26,13 @@ def book_slug(book):
 
 def put(key, path):
     ext = os.path.splitext(path)[1]
-    r = subprocess.run([NPX, "--yes", "wrangler@latest", "r2", "object", "put", f"{BUCKET}/{key}", "--file", path,
-                        "--content-type", TYPES[ext], "--cache-control", CACHE, "--remote"], capture_output=True, text=True,
+    cmd = [NPX, "--yes", "wrangler@latest", "r2", "object", "put", f"{BUCKET}/{key}", "--file", path,
+           "--content-type", TYPES[ext], "--cache-control", CACHE, "--remote"]
+    if os.name == "nt":
+        # npx is a .cmd, so cmd.exe parses the line: an unquoted "&" in a name (Prayer of Azariah & Song of the Three)
+        # would start a second command. Quote every argument ourselves and pass one string (a list would escape our quotes).
+        cmd = " ".join(f'"{c}"' for c in cmd)
+    r = subprocess.run(cmd, capture_output=True, text=True,
                        encoding="utf-8", errors="replace")      # wrangler prints symbols Windows' default codec can't decode
     return key, r.returncode == 0, ((r.stdout or "") + (r.stderr or ""))[-300:]
 
